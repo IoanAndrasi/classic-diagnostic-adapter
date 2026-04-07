@@ -30,7 +30,7 @@ use cda_plugin_security::SecurityPluginLoader;
 use dynamic_router::DynamicRouter;
 use tokio::net::TcpListener;
 use tower::{Layer, ServiceExt as TowerServiceExt};
-use tower_http::{normalize_path::NormalizePathLayer, trace::TraceLayer};
+use tower_http::{cors::CorsLayer, normalize_path::NormalizePathLayer, trace::TraceLayer};
 
 pub use crate::sovd::{
     error::VendorErrorCode, locks::Locks, static_data::add_static_data_endpoint,
@@ -89,11 +89,12 @@ where
                 TowerServiceExt::oneshot(router, request).await
             }
         });
-
+        
+        let cors = CorsLayer::permissive();
         let middleware = tower::util::MapRequestLayer::new(rewrite_request_uri);
         let trim_trailing_slash_middleware = NormalizePathLayer::trim_trailing_slash();
         let service_with_middleware =
-            middleware.layer(trim_trailing_slash_middleware.layer(service));
+            middleware.layer(trim_trailing_slash_middleware.layer(cors.layer(service)));
 
         let _ = axum::serve(listener, tower::make::Shared::new(service_with_middleware))
             .with_graceful_shutdown(shutdown_signal)
